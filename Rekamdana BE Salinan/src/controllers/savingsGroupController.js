@@ -61,6 +61,10 @@ export async function addSavingsGroup(req, res, next) {
       kategori,
       tanggal_tercapai,
       frekuensi,
+      created_by,
+      owner_id,
+      user_id,
+      status,
     } = req.body;
 
     // Validasi wajib
@@ -86,6 +90,7 @@ export async function addSavingsGroup(req, res, next) {
     }
 
     // Validasi tanggal jika dikirim
+    let formattedDate = null;
     if (
       tanggal_tercapai !== undefined &&
       tanggal_tercapai !== null &&
@@ -98,16 +103,30 @@ export async function addSavingsGroup(req, res, next) {
           message: "tanggal_tercapai must use YYYY-MM-DD format",
         });
       }
+      formattedDate = tanggal_tercapai;
+    }
+
+    // Tentukan creator / owner id (opsional ditentukan admin, default akun admin)
+    const creatorId = created_by || owner_id || user_id || req.user.id;
+
+    // Normalisasi status
+    let normalizedStatus = "active";
+    if (status) {
+      const s = String(status).toLowerCase();
+      if (s === "selesai" || s === "completed") normalizedStatus = "completed";
+      else if (s === "batal" || s === "cancelled") normalizedStatus = "cancelled";
+      else normalizedStatus = "active";
     }
 
     const group = await createSavingsGroup({
       name,
       description: description || null,
       target_amount: targetAmount,
-      created_by: req.user.id,
+      created_by: creatorId,
       kategori: kategori || null,
-      tanggal_tercapai: tanggal_tercapai || null,
-      frekuensi: frekuensi || null,
+      tanggal_tercapai: formattedDate,
+      frekuensi: frekuensi || "Mingguan",
+      status: normalizedStatus,
     });
 
     res.status(201).json({

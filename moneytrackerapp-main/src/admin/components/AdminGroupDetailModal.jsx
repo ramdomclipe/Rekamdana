@@ -9,9 +9,10 @@ import {
   Info,
   Wallet,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 
-const AdminGroupDetailModal = ({ group, isOpen, onClose }) => {
+const AdminGroupDetailModal = ({ group, isOpen, onClose, onDeleteGroup }) => {
   const [activeTab, setActiveTab] = useState("members"); // 'members' | 'history'
   const [currentMemberPage, setCurrentMemberPage] = useState(1);
   const [activeMemberAction, setActiveMemberAction] = useState(null);
@@ -157,6 +158,29 @@ const AdminGroupDetailModal = ({ group, isOpen, onClose }) => {
     document.body.removeChild(link);
 
     showToast("Data kelompok berhasil diekspor!");
+  };
+
+  // Handle Remove Member from Group
+  const handleRemoveMember = async (member) => {
+    try {
+      setActiveMemberAction(null);
+      if (
+        !window.confirm(
+          `Apakah Anda yakin ingin mengeluarkan ${member.name} dari grup tabungan ini?`,
+        )
+      ) {
+        return;
+      }
+      const { default: api } = await import("../../api/api");
+      await api.delete(`/admin/savings/members/${member.id}`);
+      setRealMembers((prev) => prev.filter((m) => m.id !== member.id));
+      showToast(`${member.name} berhasil dikeluarkan dari grup!`);
+    } catch (err) {
+      alert(
+        "Gagal mengeluarkan anggota: " +
+          (err.response?.data?.message || err.message),
+      );
+    }
   };
 
   const isGroupActive = group.status === "Aktif";
@@ -369,13 +393,8 @@ const AdminGroupDetailModal = ({ group, isOpen, onClose }) => {
                                 <span>Lihat Profil</span>
                               </button>
                               <button
-                                onClick={() => {
-                                  setActiveMemberAction(null);
-                                  showToast(
-                                    `Keluarkan ${member.name} dari grup`,
-                                  );
-                                }}
-                                className="w-full px-3.5 py-2 text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                                onClick={() => handleRemoveMember(member)}
+                                className="w-full px-3.5 py-2 text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
                               >
                                 <span>Keluarkan</span>
                               </button>
@@ -492,6 +511,18 @@ const AdminGroupDetailModal = ({ group, isOpen, onClose }) => {
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+            {onDeleteGroup && (
+              <button
+                onClick={() => {
+                  onDeleteGroup(group);
+                }}
+                className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-xl flex items-center gap-2 border border-rose-200 transition-all cursor-pointer active:scale-95"
+                title="Hapus kelompok tabungan ini"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Hapus Tabungan</span>
+              </button>
+            )}
             <button
               onClick={onClose}
               className="px-5 py-2.5 bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-sm transition-all cursor-pointer"

@@ -12,49 +12,71 @@ import {
   X,
   PlusCircle,
   Eye,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
 } from "lucide-react";
 import AdminGroupDetailModal from "./AdminGroupDetailModal";
 import api from "../../api/api";
 
 const AdminGroupManagement = () => {
-  // Initial group data matching the screenshot
   const [groups, setGroups] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
 
-  // Stats summary for Groups (Calculated from groups state)
-  const groupStats = [
-    {
-      id: 1,
-      title: "Total Kelompok",
-      value: groups.length.toString(),
-      icon: Users,
-      bgIcon: "bg-blue-100 text-blue-600",
-      trendText: "Total dibuat",
-      trendIsUp: true,
-    },
-    {
-      id: 2,
-      title: "Kelompok Aktif",
-      value: groups.filter((g) => g.status === "Aktif").length.toString(),
-      icon: UserCheck,
-      bgIcon: "bg-emerald-100 text-emerald-600",
-      trendText: "Sedang berjalan",
-      trendIsUp: true,
-    },
-    {
-      id: 3,
-      title: "Kelompok Selesai",
-      value: groups.filter((g) => g.status === "Selesai").length.toString(),
-      icon: UserPlus,
-      bgIcon: "bg-slate-100 text-slate-600",
-      trendText: "Sudah tercapai",
-      trendIsUp: true,
-    },
-  ];
+  // Group Detail Modal State
+  const [selectedGroupForDetail, setSelectedGroupForDetail] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
+  // Add Group Modal State
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [newGroup, setNewGroup] = useState({
+    name: "",
+    targetAmount: "",
+    category: "Tabungan",
+    ownerId: "",
+    dueDate: "",
+    frequency: "Mingguan",
+    description: "",
+    status: "Aktif",
+  });
+
+  // Delete Group Modal State
+  const [groupToDelete, setGroupToDelete] = useState(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Filter & Search states
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("Semua Status");
+  const [selectedCategory, setSelectedCategory] = useState("Semua Kategori");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Toast feedback helper
+  const showToast = (message) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3500);
+  };
+
+  // Handle Format Currency Rp
+  const formatRupiah = (number) => {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(number);
+  };
+
+  // Fetch groups from backend
   const fetchGroups = async () => {
+    setLoading(true);
     try {
       const res = await api.get("/admin/savings/groups");
-      const mapped = res.data.groups.map((g) => {
+      const mapped = (res.data.groups || []).map((g) => {
         const target = Number(g.target_amount) || 0;
         const current = Number(g.current_amount) || 0;
         const progress =
@@ -80,86 +102,152 @@ const AdminGroupManagement = () => {
             month: "short",
             year: "numeric",
           }),
-          category: g.kategori || "Umum",
+          category: g.kategori || "Tabungan",
+          creatorName: g.creator_username || "Admin",
+          creatorEmail: g.creator_email || "-",
+          description: g.description || "-",
+          frequency: g.frekuensi || "Mingguan",
+          dueDate: g.tanggal_tercapai || "-",
           icon: PlusCircle,
           iconBg: "bg-blue-100 text-blue-600",
-          members: [],
-          history: [],
         };
       });
       setGroups(mapped);
     } catch (err) {
-      console.error("Gagal mengambil grup tabungan", err);
+      console.error("Gagal mengambil data grup tabungan:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch users for owner dropdown
+  const fetchUsers = async () => {
+    try {
+      const res = await api.get("/admin/users");
+      setUsersList(res.data.users || []);
+    } catch (err) {
+      console.error("Gagal mengambil daftar pengguna:", err);
     }
   };
 
   useEffect(() => {
     fetchGroups();
+    fetchUsers();
   }, []);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("Semua Status");
-  const [selectedCategory, setSelectedCategory] = useState("Semua Kategori");
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Group Detail Modal State
-  const [selectedGroupForDetail, setSelectedGroupForDetail] = useState(null);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-
-  // Modal State for Add Group
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newGroup, setNewGroup] = useState({
-    name: "",
-    membersCount: "",
-    targetAmount: "",
-    category: "Tabungan",
-    status: "Aktif",
-  });
-
-  // Handle Format Currency Rp
-  const formatRupiah = (number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(number);
-  };
+  // Stats summary for Groups (Calculated from groups state)
+  const groupStats = [
+    {
+      id: 1,
+      title: "Total Tabungan",
+      value: groups.length.toString(),
+      icon: Users,
+      bgIcon: "bg-blue-100 text-blue-600",
+      trendText: "Total tabungan terdaftar",
+      trendIsUp: true,
+    },
+    {
+      id: 2,
+      title: "Tabungan Aktif",
+      value: groups.filter((g) => g.status === "Aktif").length.toString(),
+      icon: UserCheck,
+      bgIcon: "bg-emerald-100 text-emerald-600",
+      trendText: "Sedang berjalan",
+      trendIsUp: true,
+    },
+    {
+      id: 3,
+      title: "Tabungan Selesai",
+      value: groups.filter((g) => g.status === "Selesai").length.toString(),
+      icon: UserPlus,
+      bgIcon: "bg-slate-100 text-slate-600",
+      trendText: "Target tercapai",
+      trendIsUp: true,
+    },
+  ];
 
   // Add Group Submission
   const handleAddGroupSubmit = async (e) => {
     e.preventDefault();
-    if (!newGroup.name || !newGroup.targetAmount) return;
+    if (!newGroup.name.trim() || !newGroup.targetAmount) {
+      alert("Nama tabungan dan target tabungan wajib diisi!");
+      return;
+    }
 
+    const targetNum = Number(newGroup.targetAmount);
+    if (isNaN(targetNum) || targetNum <= 0) {
+      alert("Target tabungan harus berupa nominal lebih dari 0!");
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      await api.post("/admin/savings/groups", {
-        name: newGroup.name,
-        target_amount: newGroup.targetAmount,
+      const payload = {
+        name: newGroup.name.trim(),
+        target_amount: targetNum,
         kategori: newGroup.category,
-        description: "Dibuat oleh admin",
-      });
+        frekuensi: newGroup.frequency,
+        tanggal_tercapai: newGroup.dueDate || null,
+        description: newGroup.description.trim() || null,
+        status: newGroup.status === "Selesai" ? "completed" : "active",
+      };
+
+      if (newGroup.ownerId) {
+        payload.created_by = Number(newGroup.ownerId);
+      }
+
+      await api.post("/admin/savings/groups", payload);
 
       setNewGroup({
         name: "",
-        membersCount: "",
         targetAmount: "",
         category: "Tabungan",
+        ownerId: "",
+        dueDate: "",
+        frequency: "Mingguan",
+        description: "",
         status: "Aktif",
       });
       setIsAddModalOpen(false);
-      fetchGroups(); // Refresh data from backend
+      await fetchGroups();
+      showToast("Tabungan baru berhasil ditambahkan!");
     } catch (err) {
       alert(
-        "Gagal menambah grup: " + (err.response?.data?.message || err.message),
+        "Gagal menambah tabungan: " +
+          (err.response?.data?.message || err.message),
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Delete Group
-  const handleDeleteGroup = (id) => {
-    setGroups((prev) => prev.filter((g) => g.id !== id));
-    if (selectedGroupForDetail?.id === id) {
-      setIsDetailModalOpen(false);
-      setSelectedGroupForDetail(null);
+  // Open Delete Modal
+  const handleOpenDeleteModal = (group) => {
+    setGroupToDelete(group);
+    setIsDeleteModalOpen(true);
+  };
+
+  // Confirm Delete Group
+  const handleConfirmDelete = async () => {
+    if (!groupToDelete) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/admin/savings/groups/${groupToDelete.id}`);
+      setGroups((prev) => prev.filter((g) => g.id !== groupToDelete.id));
+      setIsDeleteModalOpen(false);
+      if (selectedGroupForDetail?.id === groupToDelete.id) {
+        setIsDetailModalOpen(false);
+        setSelectedGroupForDetail(null);
+      }
+      setGroupToDelete(null);
+      showToast("Tabungan berhasil dihapus secara permanen!");
+    } catch (err) {
+      alert(
+        "Gagal menghapus tabungan: " +
+          (err.response?.data?.message || err.message),
+      );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -172,13 +260,16 @@ const AdminGroupManagement = () => {
       selectedStatus === "Semua Status" || group.status === selectedStatus;
     const matchesCategory =
       selectedCategory === "Semua Kategori" ||
-      group.category === selectedCategory;
+      group.category.toLowerCase() === selectedCategory.toLowerCase();
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
   // Dynamic Pagination calculations
   const ITEMS_PER_PAGE = 5;
-  const totalPages = Math.max(1, Math.ceil(filteredGroups.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredGroups.length / ITEMS_PER_PAGE),
+  );
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
   const paginatedGroups = filteredGroups.slice(
@@ -192,7 +283,15 @@ const AdminGroupManagement = () => {
   }, [searchQuery, selectedStatus, selectedCategory]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs font-medium animate-in slide-in-from-bottom-5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* STATS CARDS ROW (3 CARDS) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {groupStats.map((item) => {
@@ -239,7 +338,7 @@ const AdminGroupManagement = () => {
           <div className="relative w-full sm:w-72">
             <input
               type="text"
-              placeholder="Cari nama kelompok..."
+              placeholder="Cari nama tabungan..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs py-2.5 pl-9 pr-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400"
@@ -269,16 +368,23 @@ const AdminGroupManagement = () => {
               className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium py-2.5 px-3.5 pr-8 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
               <option value="Semua Kategori">Semua Kategori</option>
-              <option value="Arisan">Arisan</option>
               <option value="Tabungan">Tabungan</option>
+              <option value="Arisan">Arisan</option>
               <option value="Wisata">Wisata</option>
+              <option value="Liburan">Liburan</option>
               <option value="Qurban">Qurban</option>
+              <option value="Pendidikan">Pendidikan</option>
+              <option value="Dana Darurat">Dana Darurat</option>
+              <option value="Lainnya">Lainnya</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Sort Button */}
-          <button className="w-full sm:w-auto flex items-center justify-center gap-2 bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium py-2.5 px-4 rounded-xl transition-colors">
+          <button
+            onClick={() => setGroups((prev) => [...prev].reverse())}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
+          >
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
             <span>Urutkan</span>
           </button>
@@ -287,10 +393,10 @@ const AdminGroupManagement = () => {
         {/* Primary Action Button (Right) */}
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="w-full md:w-auto flex items-center justify-center gap-2 bg-[#3B82F6] hover:bg-blue-600 text-white font-semibold text-xs py-2.5 px-5 rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+          className="w-full md:w-auto flex items-center justify-center gap-2 bg-[#3B82F6] hover:bg-blue-600 text-white font-semibold text-xs py-2.5 px-5 rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Tambah Kelompok</span>
+          <span>Tambah Tabungan</span>
         </button>
       </div>
 
@@ -300,7 +406,7 @@ const AdminGroupManagement = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                <th className="py-4 px-6">NAMA KELOMPOK</th>
+                <th className="py-4 px-6">NAMA TABUNGAN</th>
                 <th className="py-4 px-6">ANGGOTA</th>
                 <th className="py-4 px-6">TARGET TABUNGAN</th>
                 <th className="py-4 px-6">STATUS</th>
@@ -309,7 +415,16 @@ const AdminGroupManagement = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {paginatedGroups.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="py-12 text-center text-slate-400 text-xs">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                      <span>Memuat data tabungan...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedGroups.length > 0 ? (
                 paginatedGroups.map((group) => {
                   const Icon = group.icon;
                   return (
@@ -325,9 +440,14 @@ const AdminGroupManagement = () => {
                           >
                             <Icon className="w-4 h-4" />
                           </div>
-                          <span className="font-bold text-slate-900 text-sm">
-                            {group.name}
-                          </span>
+                          <div>
+                            <span className="font-bold text-slate-900 text-sm block">
+                              {group.name}
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-normal">
+                              Kategori: {group.category}
+                            </span>
+                          </div>
                         </div>
                       </td>
 
@@ -359,18 +479,28 @@ const AdminGroupManagement = () => {
                         {group.createdDate}
                       </td>
 
-                      {/* Aksi Controls (Eye icon to open Group Detail Popup) */}
+                      {/* Aksi Controls (Detail & Delete buttons) */}
                       <td className="py-4 px-6 text-right">
-                        <button
-                          onClick={() => {
-                            setSelectedGroupForDetail(group);
-                            setIsDetailModalOpen(true);
-                          }}
-                          className="p-2 text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                          title="Lihat Detail Grup Tabungan"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => {
+                              setSelectedGroupForDetail(group);
+                              setIsDetailModalOpen(true);
+                            }}
+                            className="p-2 text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                            title="Lihat Detail Tabungan"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => handleOpenDeleteModal(group)}
+                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Hapus Tabungan"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -381,7 +511,7 @@ const AdminGroupManagement = () => {
                     colSpan="6"
                     className="py-12 text-center text-slate-400 text-xs font-medium"
                   >
-                    Tidak ada data kelompok tabungan yang ditemukan.
+                    Tidak ada data tabungan yang ditemukan.
                   </td>
                 </tr>
               )}
@@ -437,70 +567,62 @@ const AdminGroupManagement = () => {
 
       {/* ADD GROUP MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-base">
-                Tambah Kelompok Tabungan Baru
-              </h3>
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200 my-8">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-slate-900 text-lg">
+                  Tambah Tabungan Baru
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Buat tabungan baru dan tetapkan pemilik atau kelola bersama
+                </p>
+              </div>
               <button
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddGroupSubmit} className="p-5 space-y-4">
+            <form onSubmit={handleAddGroupSubmit} className="p-6 space-y-4">
+              {/* Nama Tabungan */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Nama Kelompok
+                  Nama Tabungan <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Arisan Wisata 2024"
+                  placeholder="Contoh: Tabungan Liburan Akhir Tahun"
                   value={newGroup.name}
                   onChange={(e) =>
                     setNewGroup({ ...newGroup, name: e.target.value })
                   }
-                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Jumlah Anggota
-                </label>
-                <input
-                  type="number"
-                  required
-                  placeholder="Masukkan jumlah anggota"
-                  value={newGroup.membersCount}
-                  onChange={(e) =>
-                    setNewGroup({ ...newGroup, membersCount: e.target.value })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                />
-              </div>
+              {/* Target Tabungan & Kategori */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Target Tabungan (Rp) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1000"
+                    placeholder="Contoh: 10000000"
+                    value={newGroup.targetAmount}
+                    onChange={(e) =>
+                      setNewGroup({ ...newGroup, targetAmount: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Target Tabungan (Rp)
-                </label>
-                <input
-                  type="number"
-                  required
-                  placeholder="Contoh: 50000000"
-                  value={newGroup.targetAmount}
-                  onChange={(e) =>
-                    setNewGroup({ ...newGroup, targetAmount: e.target.value })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Kategori
@@ -510,48 +632,193 @@ const AdminGroupManagement = () => {
                     onChange={(e) =>
                       setNewGroup({ ...newGroup, category: e.target.value })
                     }
-                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
                   >
-                    <option value="Arisan">Arisan</option>
                     <option value="Tabungan">Tabungan</option>
+                    <option value="Arisan">Arisan</option>
                     <option value="Wisata">Wisata</option>
+                    <option value="Liburan">Liburan</option>
                     <option value="Qurban">Qurban</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Status
-                  </label>
-                  <select
-                    value={newGroup.status}
-                    onChange={(e) =>
-                      setNewGroup({ ...newGroup, status: e.target.value })
-                    }
-                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="Aktif">Aktif</option>
-                    <option value="Selesai">Selesai</option>
+                    <option value="Pendidikan">Pendidikan</option>
+                    <option value="Dana Darurat">Dana Darurat</option>
+                    <option value="Lainnya">Lainnya</option>
                   </select>
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+              {/* Pemilik Tabungan */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Pemilik / Pembuat Tabungan
+                </label>
+                <select
+                  value={newGroup.ownerId}
+                  onChange={(e) =>
+                    setNewGroup({ ...newGroup, ownerId: e.target.value })
+                  }
+                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                >
+                  <option value="">Admin (Saya Sendiri)</option>
+                  {usersList.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.username || u.name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Pilih akun pengguna yang akan menjadi pemilik utama tabungan ini.
+                </p>
+              </div>
+
+              {/* Tanggal Target & Frekuensi */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Target Tanggal Selesai
+                  </label>
+                  <input
+                    type="date"
+                    value={newGroup.dueDate}
+                    onChange={(e) =>
+                      setNewGroup({ ...newGroup, dueDate: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Frekuensi Menabung
+                  </label>
+                  <select
+                    value={newGroup.frequency}
+                    onChange={(e) =>
+                      setNewGroup({ ...newGroup, frequency: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                  >
+                    <option value="Harian">Harian</option>
+                    <option value="Mingguan">Mingguan</option>
+                    <option value="Bulanan">Bulanan</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Status */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Status Tabungan
+                </label>
+                <select
+                  value={newGroup.status}
+                  onChange={(e) =>
+                    setNewGroup({ ...newGroup, status: e.target.value })
+                  }
+                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+
+              {/* Deskripsi */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Deskripsi / Keterangan (Opsional)
+                </label>
+                <textarea
+                  rows="2"
+                  placeholder="Catatan mengenai tujuan tabungan ini..."
+                  value={newGroup.description}
+                  onChange={(e) =>
+                    setNewGroup({ ...newGroup, description: e.target.value })
+                  }
+                  className="w-full bg-slate-50 border border-slate-200 text-xs py-2.5 px-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none transition-all"
+                />
+              </div>
+
+              {/* Form Action Buttons */}
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#3B82F6] hover:bg-blue-600 rounded-xl shadow-md shadow-blue-500/20"
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 text-xs font-semibold text-white bg-[#3B82F6] hover:bg-blue-600 rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2 active:scale-95"
                 >
-                  Simpan Kelompok
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Tabungan</span>
+                  )}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE GROUP CONFIRMATION MODAL */}
+      {isDeleteModalOpen && groupToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="p-6">
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Hapus Kelompok Tabungan?
+              </h3>
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                Apakah Anda yakin ingin menghapus kelompok tabungan{" "}
+                <span className="font-bold text-slate-800">
+                  "{groupToDelete.name}"
+                </span>
+                ? Seluruh transaksi dan data anggota dalam tabungan ini akan
+                dihapus secara permanen dari sistem.
+              </p>
+            </div>
+
+            <div className="p-4 px-6 bg-slate-50/70 border-t border-slate-100 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setGroupToDelete(null);
+                }}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-md shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2 active:scale-95"
+              >
+                {isDeleting ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus Tabungan</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -561,7 +828,7 @@ const AdminGroupManagement = () => {
         group={selectedGroupForDetail}
         isOpen={isDetailModalOpen}
         onClose={() => setIsDetailModalOpen(false)}
-        onDeleteGroup={handleDeleteGroup}
+        onDeleteGroup={handleOpenDeleteModal}
       />
     </div>
   );

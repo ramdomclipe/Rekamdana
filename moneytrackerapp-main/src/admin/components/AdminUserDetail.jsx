@@ -37,6 +37,7 @@ const AdminUserDetail = ({
   onDeleteUser,
   onToggleStatus,
   onResetPassword,
+  onNavigateToGroups,
 }) => {
   // Local state for modals & feedback notifications
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -45,6 +46,12 @@ const AdminUserDetail = ({
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [toastMessage, setToastMessage] = useState(null);
   const [showAllActivities, setShowAllActivities] = useState(false);
+
+  // User's joined groups state
+  const [userGroups, setUserGroups] = useState(user?.groups || []);
+  React.useEffect(() => {
+    setUserGroups(user?.groups || []);
+  }, [user]);
 
   // Edit form state
   const [editFormData, setEditFormData] = useState({
@@ -74,16 +81,38 @@ const AdminUserDetail = ({
     }).format(number);
   };
 
+  // Handle delete group from user detail
+  const handleDeleteGroup = async (groupId, groupName) => {
+    if (
+      !window.confirm(
+        `Apakah Anda yakin ingin menghapus kelompok tabungan "${groupName}" secara permanen?`,
+      )
+    ) {
+      return;
+    }
+    try {
+      const { default: api } = await import("../../api/api");
+      await api.delete(`/admin/savings/groups/${groupId}`);
+      setUserGroups((prev) => prev.filter((g) => g.id !== groupId));
+      showToast(`Grup tabungan "${groupName}" berhasil dihapus!`);
+    } catch (err) {
+      alert(
+        "Gagal menghapus tabungan: " +
+          (err.response?.data?.message || err.message),
+      );
+    }
+  };
+
   // Joined groups data
   const groupsData =
-    user?.groups && user.groups.length > 0
-      ? user.groups.map((g) => ({
+    userGroups && userGroups.length > 0
+      ? userGroups.map((g) => ({
           id: g.id,
           name: g.name,
           role: g.role === "admin" ? "Admin Grup" : "Anggota",
           contribution: formatRupiah(Number(g.contribution || 0)),
           status: g.status ? g.status.toUpperCase() : "AKTIF",
-          iconType: "car", // can be dynamic based on g.kategori if needed
+          iconType: "car",
         }))
       : [];
 
@@ -538,7 +567,10 @@ const AdminUserDetail = ({
               <h4 className="font-bold text-slate-900 text-sm">
                 Grup Tabungan Diikuti
               </h4>
-              <button className="text-xs font-semibold text-[#2563EB] hover:underline cursor-pointer">
+              <button
+                onClick={onNavigateToGroups}
+                className="text-xs font-semibold text-[#2563EB] hover:underline cursor-pointer"
+              >
                 Lihat Semua Grup
               </button>
             </div>
@@ -550,14 +582,15 @@ const AdminUserDetail = ({
                     <th className="py-2.5 pr-4 font-bold">NAMA GRUP</th>
                     <th className="py-2.5 px-4 font-bold">PERAN</th>
                     <th className="py-2.5 px-4 font-bold">KONTRIBUSI TOTAL</th>
-                    <th className="py-2.5 pl-4 text-right font-bold">STATUS</th>
+                    <th className="py-2.5 px-4 font-bold">STATUS</th>
+                    <th className="py-2.5 pl-4 text-right font-bold">AKSI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {groupsData.length === 0 ? (
                     <tr>
                       <td
-                        colSpan="4"
+                        colSpan="5"
                         className="py-8 text-center text-slate-500 font-medium italic"
                       >
                         Pengguna ini belum bergabung dengan grup tabungan
@@ -584,7 +617,7 @@ const AdminUserDetail = ({
                         <td className="py-3.5 px-4 font-bold text-slate-800">
                           {grp.contribution}
                         </td>
-                        <td className="py-3.5 pl-4 text-right">
+                        <td className="py-3.5 px-4">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               grp.status === "AKTIF"
@@ -594,6 +627,15 @@ const AdminUserDetail = ({
                           >
                             {grp.status}
                           </span>
+                        </td>
+                        <td className="py-3.5 pl-4 text-right">
+                          <button
+                            onClick={() => handleDeleteGroup(grp.id, grp.name)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Hapus Grup Tabungan"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                     ))

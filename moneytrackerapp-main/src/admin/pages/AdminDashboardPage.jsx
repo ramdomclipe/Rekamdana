@@ -28,6 +28,7 @@ const AdminDashboardPage = () => {
     if (tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   // Users state shared across AdminUserManagement & AdminUserDetail
@@ -245,6 +246,7 @@ const AdminDashboardPage = () => {
                 onDeleteUser={handleDeleteUser}
                 onToggleStatus={handleToggleStatus}
                 onResetPassword={handleResetPassword}
+                onNavigateToGroups={() => handleTabChange("groups")}
               />
             ) : (
               <AdminUserManagement
