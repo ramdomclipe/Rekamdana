@@ -24,14 +24,14 @@ Komponen	Teknologi
 
 Frontend:	React, React Router DOM, Tailwind CSS, Axios, Recharts
 
-Backend:	Node.js, Express.js
+Backend: Node.js, Express.js
 
 Database:	PostgreSQL (Neon)
 
 Authentication:	JSON Web Token (JWT), bcryptjs
 
-Security Middleware:	Helmet, CORS
+Security Middleware: Helmet, CORS
 
-Source Code:	GitHub
+Source Code: GitHub
 
 Hosting & Deployment:	Vercel
