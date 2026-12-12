@@ -1,5 +1,5 @@
 RekamDana
-Personal Finance & Shared Savings Management Platform
+Platform Pengelolaan Keuangan Pribadi dan Tabungan Bersama
 
 RekamDana adalah aplikasi berbasis web untuk membantu pengguna mencatat pemasukan dan pengeluaran, memantau kondisi keuangan, serta mengelola tabungan bersama dalam satu platform
 
@@ -19,11 +19,19 @@ Administrator
 - Pemantauan grup dan anggota Tabungan Bersama
 
 Teknologi
+
 Komponen	Teknologi
+
 Frontend:	React, React Router DOM, Tailwind CSS, Axios, Recharts
+
 Backend:	Node.js, Express.js
+
 Database:	PostgreSQL (Neon)
+
 Authentication:	JSON Web Token (JWT), bcryptjs
+
 Security Middleware:	Helmet, CORS
+
 Source Code:	GitHub
+
 Hosting & Deployment:	Vercel
