@@ -4,6 +4,7 @@ Platform Pengelolaan Keuangan Pribadi dan Tabungan Bersama
 RekamDana adalah aplikasi berbasis web untuk membantu pengguna mencatat pemasukan dan pengeluaran, memantau kondisi keuangan, serta mengelola tabungan bersama dalam satu platform
 
 Live Website: https://rekamdana.vercel.app/
+
 Fitur Utama
 User
 - Registrasi dan login
